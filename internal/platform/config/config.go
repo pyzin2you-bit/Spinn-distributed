@@ -58,4 +58,3 @@ func or(v,def string) string{
 	}
 	return v
 }
-

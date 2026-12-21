@@ -2,6 +2,8 @@
 package config
 
 import (
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 )
@@ -12,7 +14,7 @@ type Config struct{
 	Env				string
 	HTTPAddr		string
 	DatabaseURL		string
-	LogLEvel		slog.Level
+	LogLevel		slog.Level
 	ShutdownTimeout	time.Duration
 }
 
@@ -27,4 +29,33 @@ func Load(service string, addr string, getenv func(string) string) (Config, erro
 		HTTPAddr:		or(getenv("HTTP_ADDR"), addr),
 		DatabaseURL:	getenv("DATABASE_URL"),
 	}
+	var errs []error
+	if err:= c.LogLevel.UnmarshalText([]byte(or(getenv("LOG_LEVEL"),"info"))); err != nil{
+		errs=append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
+	}
+
+	d, err := time.ParseDuration(or(getenv("SHUTDOWN_TIMEOUT"),"10s"))
+	if err!=nil{
+		errs= append(errs, fmt.Errorf("SHUTDOWN_TIMEOUT: %w", err))
+	}
+	c.ShutdownTimeout=d
+	switch c.Env{
+	case "dev":
+		c.DatabaseURL= or(c.DatabaseURL, "HERE NEED TO ADD DATABASE")
+	case "prod":
+		if c.DatabaseURL==""{
+			errs= append(errs, errors.New("Database is required for production"))
+		}
+	default:
+		errs= append(errs, fmt.Errorf("SPINN_ENV: %q is neither \"prod\" nor \"dev\" "))
+	}
+	return c, errors.Join(errs...)
 }
+
+func or(v,def string) string{
+	if v==""{
+		return def
+	}
+	return v
+}
+
